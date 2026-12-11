@@ -1,0 +1,74 @@
+#import Mutations/*.graphql
+type Query {
+    # User base queries
+    users: [User!]! @all
+    user(id: ID! @eq): User @find
+    # Example use of like operator
+    userLike(name: String! @like): [User!]! @all
+    # Example use of pagination, all data, but paginated
+    userPaginate: [User!]! @paginate
+    event(id: ID! @eq): Event @find
+    # Example use of like operator
+    eventWhere(id: ID! @where(operator: "<=")): [Event!]! @all
+    # all registrations, excluding soft deleted ones
+    registrations: [Registration!]! @all
+    # registration belongsto a user
+    registration(id: ID! @eq): Registration @find
+    # registration hasMany registrations
+    events: [Event!]! @all
+    #authentication
+    me: User! @auth @guard
+
+    # 1. aggregáló: az események átlagos early bird ára (AVG)
+    avgEarlyBirdPrice: Float @aggregate(model: "Event", column: "early_bird_price", function: AVG)
+
+    # 1. nyers SQL: események a jelentkezések számával, csökkenő sorrendben
+    eventStats: [EventStat!]!
+        @field(resolver: "App\\GraphQL\\Queries\\Statistics@eventStats")
+    # 2. nyers SQL: felhasználók, akiknek nincs aktív jelentkezése
+    usersWithoutRegistration: [User!]!
+        @field(resolver: "App\\GraphQL\\Queries\\Statistics@usersWithoutRegistration")
+}
+
+type EventStat {
+    id: ID!
+    title: String!
+    registration_count: Int!
+}
+
+type User {
+    "Unique primary key."
+    id: ID!
+    "Non-unique name."
+    name: String!
+    "Unique email address."
+    email: String!
+    events: [Event!]! @belongsToMany
+    
+}
+type Event{
+    # fields
+    id: ID!
+    title: String!
+    early_bird_price: Int!
+    early_bird_until: DateTime!
+    price_multiplier: Float!
+    # registrations belongsto a user
+    registrations: [Registration!]! @hasMany
+    # 2. aggregáló: az esemény aktív jelentkezéseinek száma (COUNT)
+    registrations_count: Int! @count(relation: "registrations")
+}
+
+type Registration{
+    id: ID!
+    user_id: ID!
+    event_id: ID!
+    datetime: DateTime!
+    user: User! @belongsTo
+    event: Event! @belongsTo
+    price: Int! @method(name: "priceCount")
+}
+
+
+
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
